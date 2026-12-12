@@ -24,7 +24,7 @@ use crate::{
     error::{AppError, AppResult},
     legacy, media,
     models::{self, NewAnnotation, NewItem, Project, Source},
-    schema::{FieldKind, Schema, Values},
+    schema::{Field, FieldKind, Schema, Values},
     state::AppState,
 };
 
@@ -147,35 +147,36 @@ fn decode_text(bytes: &[u8]) -> AppResult<String> {
 
 // ───────────────────────────── 欄位值 ─────────────────────────────
 
-enum Role {
+enum Role<'a> {
     Text,
     Media,
     Annotator,
     Hidden,
-    Field,
+    Field(&'a Field),
     Ignored,
     Meta,
 }
 
-fn role(key: &str, schema: &Schema) -> Role {
+fn role<'a>(key: &str, schema: &'a Schema) -> Role<'a> {
     match key {
         "text" => Role::Text,
         k if MEDIA_KEYS.contains(&k) => Role::Media,
         "annotator" => Role::Annotator,
         "hidden" => Role::Hidden,
-        k if schema.field(k).is_some() => Role::Field,
-        k if IGNORED_KEYS.contains(&k) || k == "annotations" || k == "meta" => Role::Ignored,
-        _ => Role::Meta,
+        _ => match schema.field(key) {
+            Some(field) => Role::Field(field),
+            None if IGNORED_KEYS.contains(&key) || key == "annotations" || key == "meta" => Role::Ignored,
+            None => Role::Meta,
+        },
     }
 }
 
 /// CSV 儲存格（字串）→ 欄位值。
-fn cell_value(schema: &Schema, field_id: &str, cell: &str) -> Result<Option<Value>, String> {
+fn cell_value(field: &Field, cell: &str) -> Result<Option<Value>, String> {
     let cell = cell.trim();
     if cell.is_empty() {
         return Ok(None);
     }
-    let field = schema.field(field_id).expect("role checked the field exists");
     Ok(Some(match &field.kind {
         FieldKind::Scale { .. } => {
             let x: f64 = cell
@@ -275,7 +276,7 @@ pub fn parse_csv(text: &str, schema: &Schema) -> AppResult<Vec<Record>> {
                 },
                 Role::Annotator => annotator = Some(cell.trim().to_string()).filter(|s| !s.is_empty()),
                 Role::Hidden => rec.hidden = truthy(cell),
-                Role::Field => match cell_value(schema, h, cell) {
+                Role::Field(field) => match cell_value(field, cell) {
                     Ok(Some(v)) => {
                         values.insert(h.clone(), v);
                     }
@@ -374,7 +375,7 @@ fn json_record(n: usize, v: Value, schema: &Schema) -> Result<Record, String> {
             }
             Role::Annotator => annotator = value.as_str().map(str::to_string).filter(|s| !s.trim().is_empty()),
             Role::Hidden => rec.hidden = value.as_bool().unwrap_or(false),
-            Role::Field => {
+            Role::Field(_) => {
                 flat.insert(key, value);
             }
             Role::Ignored if key == "meta" => {

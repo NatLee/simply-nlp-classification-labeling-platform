@@ -337,7 +337,7 @@ impl LoginFailures {
     }
 
     pub fn locked(&self, username: &str) -> bool {
-        let mut map = self.0.lock().unwrap();
+        let mut map = crate::state::lock(&self.0);
         let list = map.entry(username.to_lowercase()).or_default();
         Self::recent(list, now());
         list.len() >= MAX_FAILURES
@@ -345,14 +345,14 @@ impl LoginFailures {
 
     pub fn record(&self, username: &str) {
         let t = now();
-        let mut map = self.0.lock().unwrap();
+        let mut map = crate::state::lock(&self.0);
         let list = map.entry(username.to_lowercase()).or_default();
         Self::recent(list, t);
         list.push(t);
     }
 
     pub fn clear(&self, username: &str) {
-        self.0.lock().unwrap().remove(&username.to_lowercase());
+        crate::state::lock(&self.0).remove(&username.to_lowercase());
     }
 }
 
@@ -461,6 +461,23 @@ mod tests {
         assert!(f.locked("amy"));
         f.clear("amy");
         assert!(!f.locked("amy"));
+    }
+
+    #[test]
+    fn an_interrupted_update_preserves_the_login_limit() {
+        let failures = LoginFailures::default();
+        for _ in 0..MAX_FAILURES {
+            failures.record("Amy");
+        }
+        // Mimic unwinding while the failure map is locked.
+        let interrupted = std::panic::catch_unwind(|| {
+            let _guard = failures.0.lock();
+            std::panic::resume_unwind(Box::new(()));
+        });
+        assert!(interrupted.is_err());
+        assert!(failures.locked("amy"));
+        failures.clear("amy");
+        assert!(!failures.locked("amy"));
     }
 
     #[test]

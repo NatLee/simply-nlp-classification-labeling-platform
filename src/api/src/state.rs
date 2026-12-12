@@ -1,10 +1,19 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use sqlx::SqlitePool;
 
 use crate::{ai::Jobs, auth::LoginFailures, config::Config, llm::Provider};
 
 pub type AppState = Arc<Inner>;
+
+/// 鎖中毒時仍保留現有登入失敗紀錄與工作狀態。
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poisoned| {
+        tracing::warn!("共用狀態的鎖曾在執行中斷時釋放，保留現有資料");
+        mutex.clear_poison();
+        poisoned.into_inner()
+    })
+}
 
 pub struct Inner {
     pub db: SqlitePool,
