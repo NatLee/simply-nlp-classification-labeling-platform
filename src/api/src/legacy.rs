@@ -247,7 +247,7 @@ async fn read_and_import(old: &SqlitePool, db: &SqlitePool, name: &str, offset_m
             .fields
             .iter_mut()
             .find(|f| f.id == field_id)
-            .expect("legacy schema has field");
+            .with_context(|| format!("舊版標注範本缺少欄位 {field_id}"))?;
         if let FieldKind::Single { options, .. } = &mut field.kind {
             for value in seen {
                 if !value.trim().is_empty() && !options.iter().any(|o| o.value == value) {

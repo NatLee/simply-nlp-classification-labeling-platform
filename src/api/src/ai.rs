@@ -143,7 +143,7 @@ impl Job {
             failed: self.failed.load(Ordering::SeqCst),
             cancelled: self.cancelled.load(Ordering::SeqCst),
             threshold: self.threshold,
-            errors: self.errors.lock().unwrap().clone(),
+            errors: crate::state::lock(&self.errors).clone(),
             started_at: self.started_at,
         }
     }
@@ -151,11 +151,11 @@ impl Job {
 
 impl Jobs {
     pub fn status(&self, project_id: i64) -> Option<JobStatus> {
-        self.0.lock().unwrap().get(&project_id).map(|j| j.status())
+        crate::state::lock(&self.0).get(&project_id).map(|j| j.status())
     }
 
     pub fn cancel(&self, project_id: i64) -> bool {
-        match self.0.lock().unwrap().get(&project_id) {
+        match crate::state::lock(&self.0).get(&project_id) {
             Some(j) if !j.finished.load(Ordering::SeqCst) => {
                 j.cancelled.store(true, Ordering::SeqCst);
                 true
@@ -197,7 +197,7 @@ pub async fn start_batch(
         ..Default::default()
     });
     {
-        let mut jobs = state.jobs.0.lock().unwrap();
+        let mut jobs = crate::state::lock(&state.jobs.0);
         if jobs
             .get(&project.id)
             .is_some_and(|j| !j.finished.load(Ordering::SeqCst))
@@ -213,20 +213,17 @@ pub async fn start_batch(
 
 async fn run_batch(state: AppState, project: Project, ids: Vec<i64>, job: Arc<Job>) {
     let project = Arc::new(project);
-    let semaphore = Arc::new(tokio::sync::Semaphore::new(state.config.llm.concurrency));
+    let concurrency = state.config.llm.concurrency;
     let mut tasks = tokio::task::JoinSet::new();
     for id in ids {
-        let permit = semaphore
-            .clone()
-            .acquire_owned()
-            .await
-            .expect("semaphore is never closed");
+        if tasks.len() >= concurrency {
+            tasks.join_next().await;
+        }
         if job.cancelled.load(Ordering::SeqCst) {
             break;
         }
         let (state, project, job) = (state.clone(), project.clone(), job.clone());
         tasks.spawn(async move {
-            let _permit = permit;
             match prelabel_one(&state, &project, id, job.threshold).await {
                 Ok(auto) => {
                     if auto {
@@ -240,7 +237,7 @@ async fn run_batch(state: AppState, project: Project, ids: Vec<i64>, job: Arc<Jo
                         other => format!("{other:?}"),
                     };
                     tracing::warn!("批次預標 item {id} 失敗：{msg}");
-                    let mut errors = job.errors.lock().unwrap();
+                    let mut errors = crate::state::lock(&job.errors);
                     if errors.len() < MAX_JOB_ERRORS {
                         errors.push(format!("#{id}：{msg}"));
                     }
