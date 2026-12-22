@@ -122,4 +122,4 @@
 | GET | `/projects/{id}/export` | `?format=csv\|jsonl\|zip\|chat-jsonl&mode=annotations\|items&excludeAuto=false&includeHidden=false` |
 | POST | `/import/legacy-db` | multipart：`file`（舊版的 emoLabel.db）、`name`、`utcOffsetMinutes`（舊伺服器的時區，台灣是 480）。建立一個新專案 |
 
-格式細節見 README 的「匯入」和「匯出」。
+格式細節見[匯入與匯出](data.md)。

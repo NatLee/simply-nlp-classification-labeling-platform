@@ -79,7 +79,7 @@ jobs:
           curl -fsS http://127.0.0.1:5000/api/meta | tee meta.json
           grep -q '"enabled":false' meta.json
           curl -fsS http://127.0.0.1:5000/ | grep -q '<div id="root">'
-          # 建一個舊版相容的專案，匯入 README 裡用的範例 CSV
+          # 建一個舊版相容的專案，匯入 docs/data.md 裡用的範例 CSV
           id=$(curl -fsS -H 'Content-Type: application/json' -d '{"name":"ci","templateId":"legacy-emotion"}' \
             http://127.0.0.1:5000/api/projects | jq -r .id)
           curl -fsS -F file=@examples/labelDataExample.csv "http://127.0.0.1:5000/api/projects/$id/import" | tee import.json
