@@ -1,4 +1,4 @@
-//! 設定都來自環境變數，全部有預設值；README 的「設定」一節列出每一個。
+//! 設定都來自環境變數，全部有預設值；docs/setup.md 的「設定」一節列出每一個。
 
 use std::{env, path::PathBuf, time::Duration};
 
@@ -11,7 +11,7 @@ pub const DEFAULT_MAX_UPLOAD_MB: u64 = 200;
 pub const DEFAULT_ANTHROPIC_BASE_URL: &str = "https://api.anthropic.com";
 /// 沒有指定 `ANTHROPIC_MODEL` 時用的 Claude 模型。
 pub const DEFAULT_ANTHROPIC_MODEL: &str = "claude-opus-5-5";
-/// 分類這種短任務用 low 就夠，見 README「AI 輔助標注」。
+/// 分類這種短任務用 low 就夠，見 docs/ai.md。
 pub const DEFAULT_ANTHROPIC_EFFORT: &str = "low";
 pub const DEFAULT_OPENAI_BASE_URL: &str = "https://api.openai.com/v1";
 

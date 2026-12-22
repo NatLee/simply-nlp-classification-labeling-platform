@@ -9,7 +9,7 @@ const USAGE: &str = "用法：
       --name <專案名稱>        預設「舊版資料（檔名）」
       --utc-offset <+08:00>   舊版伺服器的時區，預設是這台電腦的時區
 
-設定用環境變數，見 README。";
+設定用環境變數，見 docs/setup.md。";
 
 #[tokio::main]
 async fn main() -> Result<()> {
